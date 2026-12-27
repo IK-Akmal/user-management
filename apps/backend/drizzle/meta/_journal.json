@@ -15,6 +15,13 @@
       "when": 1798324223673,
       "tag": "0001_create_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798393732796,
+      "tag": "0002_create_email_verification_tokens",
+      "breakpoints": true
     }
   ]
 }
