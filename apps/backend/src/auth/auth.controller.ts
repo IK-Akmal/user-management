@@ -1,7 +1,26 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { promisify } from 'node:util';
+import type { Request, Response } from 'express';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+
+import { SESSION_COOKIE_NAME } from '../config/session.config';
+import type { PublicUser } from '../database/schema';
+
 import { AuthService } from './auth.service';
-import { type RegisterDto, registerSchema } from './schemas/register.schema';
 import { type LoginDto, loginSchema } from './schemas/login.schema';
+import { type RegisterDto, registerSchema } from './schemas/register.schema';
+
+import { AuthGuard } from './guards/auth.guard';
+import { AuthUser } from './decorators/auth-user.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -14,7 +33,36 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  public login(@Body({ schema: loginSchema }) dto: LoginDto) {
-    return this.authService.login(dto);
+  public async login(
+    @Body({ schema: loginSchema }) dto: LoginDto,
+    @Req() req: Request,
+  ) {
+    const user = await this.authService.login(dto);
+
+    await promisify(req.session.regenerate.bind(req.session))();
+    req.session.userId = user.id;
+
+    await promisify(req.session.save.bind(req.session))();
+
+    return user;
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await promisify(req.session.destroy.bind(req.session))();
+
+    res.clearCookie(SESSION_COOKIE_NAME, {
+      path: '/',
+    });
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  public getMe(@AuthUser() user: PublicUser) {
+    return user;
   }
 }

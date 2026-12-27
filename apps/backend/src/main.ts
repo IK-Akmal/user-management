@@ -1,10 +1,33 @@
+import session from 'express-session';
 import { NestFactory } from '@nestjs/core';
+import connectPgSimple from 'connect-pg-simple';
+
 import { AppModule } from './app.module';
+import { DatabaseService } from './database/database.service';
+import { getSessionConfig } from './config/session.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
+
+  const database = app.get(DatabaseService);
+
+  const PgStore = connectPgSimple(session);
+
+  const store = new PgStore({
+    pool: database.db.$client,
+    createTableIfMissing: false,
+  });
+
+  app.use(
+    session({
+      ...getSessionConfig(),
+      store,
+    }),
+  );
+
   await app.listen(process.env.PORT ?? 3000);
 }
 

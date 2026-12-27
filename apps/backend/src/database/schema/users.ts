@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { getTableColumns, sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -30,3 +30,11 @@ export const users = pgTable(
     index('users_last_login_at_idx').on(table.lastLoginAt),
   ],
 );
+
+const { passwordHash: _, ...publicUserColumns } = getTableColumns(users);
+
+export { publicUserColumns };
+
+export type User = typeof users.$inferSelect;
+
+export type PublicUser = Omit<User, 'passwordHash'>;

@@ -9,7 +9,11 @@ import {
 import { and, DrizzleQueryError, eq, sql } from 'drizzle-orm';
 
 import { DatabaseService } from '../database/database.service';
-import { users, USERS_EMAIL_UNIQUE_INDEX } from '../database/schema';
+import {
+  publicUserColumns,
+  users,
+  USERS_EMAIL_UNIQUE_INDEX,
+} from '../database/schema';
 
 import { isUniqueViolation } from '../database/database.errors';
 import type { RegisterDto } from './schemas/register.schema';
@@ -24,15 +28,13 @@ export class AuthService {
       .update(users)
       .set({ lastLoginAt: new Date() })
       .where(and(eq(users.id, userId), eq(users.isBlocked, false)))
-      .returning();
+      .returning(publicUserColumns);
 
     if (!user) {
       throw new UnauthorizedException();
     }
 
-    const { passwordHash: _, ...publicData } = user;
-
-    return publicData;
+    return user;
   }
 
   public async register(dto: RegisterDto) {
