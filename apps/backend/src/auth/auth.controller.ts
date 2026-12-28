@@ -7,7 +7,6 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Query,
   Req,
   Res,
   UseGuards,
@@ -64,12 +63,10 @@ export class AuthController {
       path: '/',
     });
   }
-  @Get('verify-email')
+  @Post('verify-email')
   @HttpCode(HttpStatus.NO_CONTENT)
-  public verifyEmail(
-    @Query({ schema: verifyEmailSchema }) query: VerifyEmailDto,
-  ) {
-    return this.authService.verifyEmail(query);
+  public verifyEmail(@Body({ schema: verifyEmailSchema }) dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto);
   }
 
   @Get('me')
