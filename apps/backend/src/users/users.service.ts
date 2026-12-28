@@ -99,9 +99,11 @@ export class UsersService {
       .where(inArray(users.id, userIds));
   }
 
-  public async removeUnverifiedUsers() {
-    await this.databaseService.db
+  public async removeUnverifiedUsers(actorId: string) {
+    const deleted = await this.databaseService.db
       .delete(users)
-      .where(isNull(users.emailVerifiedAt));
+      .where(isNull(users.emailVerifiedAt))
+      .returning({ id: users.id });
+    return { deletedSelf: deleted.some(({ id }) => id === actorId) };
   }
 }

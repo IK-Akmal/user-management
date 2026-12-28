@@ -10,6 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { AuthUser } from '../auth/decorators/auth-user.decorator';
+import type { PublicUser } from '../database/schema';
 import { UsersService } from './users.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import {
@@ -28,9 +30,10 @@ export class UsersController {
 
   @Get()
   public async findAll(
+    @AuthUser() actor: PublicUser,
     @Query({ schema: findAllUsersSchema }) query: FindAllUsersDto,
   ) {
-    return this.usersService.findAll(query);
+    return { ...(await this.usersService.findAll(query)), actor };
   }
 
   @Get('selection')
@@ -57,8 +60,7 @@ export class UsersController {
   }
 
   @Delete('unverified')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  public removeUnverifiedUsers() {
-    return this.usersService.removeUnverifiedUsers();
+  public removeUnverifiedUsers(@AuthUser() actor: PublicUser) {
+    return this.usersService.removeUnverifiedUsers(actor.id);
   }
 }
