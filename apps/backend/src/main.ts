@@ -1,3 +1,4 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import session from 'express-session';
 import { NestFactory } from '@nestjs/core';
 import connectPgSimple from 'connect-pg-simple';
@@ -7,7 +8,8 @@ import { DatabaseService } from './database/database.service';
 import { getSessionConfig } from './config/session.config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.useBodyParser('json', { limit: '512kb' });
 
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();

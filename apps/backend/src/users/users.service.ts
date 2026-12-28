@@ -9,12 +9,12 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, PayloadTooLargeException } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service';
 import { publicUserColumns, users } from '../database/schema';
 
-import type { FindAllUsersDto, UserIdsDto } from './schemas';
+import { MAX_USER_IDS, type FindAllUsersDto, type UserIdsDto } from './schemas';
 
 const sortColumns = {
   ...publicUserColumns,
@@ -38,6 +38,16 @@ export class UsersService {
     if (!search) return undefined;
     const pattern = '%' + search.replace(/[\\%_]/g, '\\$&') + '%';
     return or(ilike(users.name, pattern), ilike(users.email, pattern));
+  }
+
+  public async selection(search: string) {
+    const rows = await this.databaseService.db
+      .select({ id: users.id, isBlocked: users.isBlocked })
+      .from(users)
+      .where(this.matches(search))
+      .limit(MAX_USER_IDS + 1);
+    if (rows.length > MAX_USER_IDS) throw new PayloadTooLargeException();
+    return rows;
   }
 
   public findAll({ count, order, orderBy, page, search }: FindAllUsersDto) {
@@ -65,6 +75,7 @@ export class UsersService {
           foundUsers,
           meta: {
             ...stats,
+            selectionLimit: MAX_USER_IDS,
             page,
             count,
             totalPages: Math.ceil(stats.total / count),
@@ -75,25 +86,17 @@ export class UsersService {
     );
   }
 
-  public async removeUsers(dto: UserIdsDto) {
-    const { userIds } = dto;
-
+  public async removeUsers({ userIds }: UserIdsDto) {
     await this.databaseService.db
       .delete(users)
       .where(inArray(users.id, userIds));
   }
 
   public async setBlockedStatus(userIds: string[], isBlocked: boolean) {
-    await this.databaseService.db.transaction(async (tx) => {
-      const result = await tx
-        .update(users)
-        .set({ isBlocked })
-        .where(inArray(users.id, userIds));
-
-      if (result.rowCount !== userIds.length) {
-        throw new NotFoundException('User not found');
-      }
-    });
+    await this.databaseService.db
+      .update(users)
+      .set({ isBlocked })
+      .where(inArray(users.id, userIds));
   }
 
   public async removeUnverifiedUsers() {

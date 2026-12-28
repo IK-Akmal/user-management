@@ -14,6 +14,8 @@ import { UsersService } from './users.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import {
   findAllUsersSchema,
+  selectionSchema,
+  type SelectionDto,
   userIdsSchema,
   type FindAllUsersDto,
   type UserIdsDto,
@@ -31,9 +33,14 @@ export class UsersController {
     return this.usersService.findAll(query);
   }
 
+  @Get('selection')
+  public selection(@Query({ schema: selectionSchema }) query: SelectionDto) {
+    return this.usersService.selection(query.search);
+  }
+
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
-  public async Removes(@Body({ schema: userIdsSchema }) dto: UserIdsDto) {
+  public removeUsers(@Body({ schema: userIdsSchema }) dto: UserIdsDto) {
     return this.usersService.removeUsers(dto);
   }
 
