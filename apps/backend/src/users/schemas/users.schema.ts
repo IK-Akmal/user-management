@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 export const findAllUsersSchema = z.object({
   orderBy: z
-    .enum(['name', 'email', 'createdAt', 'lastLoginAt'])
+    .enum(['name', 'email', 'createdAt', 'status', 'lastLoginAt'])
     .default('lastLoginAt'),
+  search: z.string().trim().default(''),
   page: z.coerce.number().int().positive().default(1),
   count: z.coerce.number().int().positive().max(100).default(20),
   order: z.enum(['asc', 'desc']).default('desc'),

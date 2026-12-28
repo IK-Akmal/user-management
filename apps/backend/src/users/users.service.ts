@@ -1,4 +1,14 @@
-import { asc, desc, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  asc,
+  count as countRows,
+  desc,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service';
@@ -6,41 +16,63 @@ import { publicUserColumns, users } from '../database/schema';
 
 import type { FindAllUsersDto, UserIdsDto } from './schemas';
 
+const sortColumns = {
+  ...publicUserColumns,
+  status: sql`case
+    when ${users.isBlocked} then 1
+    when ${users.emailVerifiedAt} is null then 2
+    else 0
+  end`,
+};
+
+const countWhere = (condition?: SQL) =>
+  condition
+    ? sql`count(*) filter (where ${condition})`.mapWith(Number)
+    : countRows();
+
 @Injectable()
 export class UsersService {
   constructor(private readonly databaseService: DatabaseService) {}
 
-  public async findAll(dto: FindAllUsersDto) {
-    const { count, order, orderBy, page } = dto;
+  private matches(search: string) {
+    if (!search) return undefined;
+    const pattern = '%' + search.replace(/[\\%_]/g, '\\$&') + '%';
+    return or(ilike(users.name, pattern), ilike(users.email, pattern));
+  }
 
-    const offset = (page - 1) * count;
+  public findAll({ count, order, orderBy, page, search }: FindAllUsersDto) {
+    const where = this.matches(search);
+    const sort = { asc, desc }[order](sortColumns[orderBy]);
 
-    const orderMap = {
-      desc,
-      asc,
-    };
+    return this.databaseService.db.transaction(
+      async (db) => {
+        const foundUsers = await db
+          .select(publicUserColumns)
+          .from(users)
+          .where(where)
+          .orderBy(sql`${sort} NULLS LAST`, asc(users.id))
+          .limit(count)
+          .offset((page - 1) * count);
 
-    const sort = orderMap[order](users[orderBy]);
+        const [stats] = await db
+          .select({
+            total: countWhere(where),
+            unverified: countWhere(isNull(users.emailVerifiedAt)),
+          })
+          .from(users);
 
-    const [foundUsers, total] = await Promise.all([
-      this.databaseService.db
-        .select(publicUserColumns)
-        .from(users)
-        .limit(count)
-        .offset(offset)
-        .orderBy(sql`${sort} NULLS LAST`, asc(users.id)),
-      this.databaseService.db.$count(users),
-    ]);
-
-    return {
-      foundUsers,
-      meta: {
-        total,
-        page,
-        count,
-        totalPages: Math.ceil(total / count),
+        return {
+          foundUsers,
+          meta: {
+            ...stats,
+            page,
+            count,
+            totalPages: Math.ceil(stats.total / count),
+          },
+        };
       },
-    };
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
   }
 
   public async removeUsers(dto: UserIdsDto) {
