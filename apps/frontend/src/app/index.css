@@ -1,0 +1,43 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss' source('../');
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-background: #fff;
+  --color-foreground: #18181b;
+  --color-primary: var(--color-foreground);
+  --color-primary-foreground: var(--color-background);
+  --color-muted: #fafafa;
+  --color-muted-foreground: #65656f;
+  --color-border: #e4e4e7;
+  --color-input: #d9d9de;
+  --color-ring: #a1a1aa;
+  --color-accent: #f4f4f5;
+  --color-destructive: #c32036;
+}
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  button:enabled,
+  select {
+    cursor: pointer;
+  }
+  a {
+    @apply font-medium underline underline-offset-4 hover:text-muted-foreground;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+}
+@utility workspace {
+  @apply mx-auto w-full max-w-6xl px-4 sm:px-8;
+}
+.auth-surface {
+  background-image: radial-gradient(var(--color-border) 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
+}
