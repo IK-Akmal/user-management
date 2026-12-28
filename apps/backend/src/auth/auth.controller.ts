@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -18,6 +19,10 @@ import type { PublicUser } from '../database/schema';
 import { AuthService } from './auth.service';
 import { type LoginDto, loginSchema } from './schemas/login.schema';
 import { type RegisterDto, registerSchema } from './schemas/register.schema';
+import {
+  type VerifyEmailDto,
+  verifyEmailSchema,
+} from './schemas/verify-email.schema';
 
 import { AuthGuard } from './guards/auth.guard';
 import { AuthUser } from './decorators/auth-user.decorator';
@@ -58,6 +63,13 @@ export class AuthController {
     res.clearCookie(SESSION_COOKIE_NAME, {
       path: '/',
     });
+  }
+  @Get('verify-email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public verifyEmail(
+    @Query({ schema: verifyEmailSchema }) query: VerifyEmailDto,
+  ) {
+    return this.authService.verifyEmail(query);
   }
 
   @Get('me')

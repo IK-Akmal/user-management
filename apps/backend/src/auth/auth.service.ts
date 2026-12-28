@@ -1,27 +1,37 @@
 import { hash, verify } from 'argon2';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, DrizzleQueryError, eq, sql } from 'drizzle-orm';
+import { and, DrizzleQueryError, eq, gt, sql } from 'drizzle-orm';
+import { waitUntil } from '@vercel/functions';
 
 import { DatabaseService } from '../database/database.service';
 import {
+  emailVerificationTokens,
   publicUserColumns,
   users,
   USERS_EMAIL_UNIQUE_INDEX,
 } from '../database/schema';
-
 import { isUniqueViolation } from '../database/database.errors';
+import { MailService } from '../mail/mail.service';
+
+import { EmailVerificationService } from './email-verification.service';
 import type { RegisterDto } from './schemas/register.schema';
 import type { LoginDto } from './schemas/login.schema';
+import type { VerifyEmailDto } from './schemas/verify-email.schema';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly emailVerificationService: EmailVerificationService,
+    private readonly mailService: MailService,
+  ) {}
 
   private async updateLastLoginTime(userId: string) {
     const [user] = await this.databaseService.db
@@ -42,20 +52,33 @@ export class AuthService {
 
     try {
       const passwordHash = await hash(password);
+      const { token, tokenHash, expiresAt } =
+        this.emailVerificationService.createToken();
 
-      const [user] = await this.databaseService.db
-        .insert(users)
-        .values({
-          email,
-          name,
-          passwordHash,
-        })
-        .returning({
-          id: users.id,
-          name: users.name,
-          email: users.email,
+      const user = await this.databaseService.db.transaction(async (tx) => {
+        const [createdUser] = await tx
+          .insert(users)
+          .values({
+            email,
+            name,
+            passwordHash,
+          })
+          .returning({
+            id: users.id,
+            name: users.name,
+            email: users.email,
+          });
+
+        await tx.insert(emailVerificationTokens).values({
+          userId: createdUser.id,
+          tokenHash,
+          expiresAt,
         });
 
+        return createdUser;
+      });
+
+      waitUntil(this.mailService.sendVerificationEmail(user.email, token));
       return user;
     } catch (error) {
       if (!(error instanceof DrizzleQueryError)) {
@@ -68,6 +91,38 @@ export class AuthService {
 
       throw new InternalServerErrorException();
     }
+  }
+
+  public async verifyEmail(dto: VerifyEmailDto) {
+    const tokenHash = this.emailVerificationService.hashToken(dto.token);
+
+    await this.databaseService.db.transaction(async (tx) => {
+      const [token] = await tx
+        .delete(emailVerificationTokens)
+        .where(
+          and(
+            eq(emailVerificationTokens.tokenHash, tokenHash),
+            gt(emailVerificationTokens.expiresAt, new Date()),
+          ),
+        )
+        .returning({
+          userId: emailVerificationTokens.userId,
+        });
+
+      if (!token) {
+        throw new BadRequestException('Invalid or expired token');
+      }
+
+      const now = new Date();
+      const { userId } = token;
+
+      await tx
+        .update(users)
+        .set({
+          emailVerifiedAt: now,
+        })
+        .where(eq(users.id, userId));
+    });
   }
 
   public async login(dto: LoginDto) {
