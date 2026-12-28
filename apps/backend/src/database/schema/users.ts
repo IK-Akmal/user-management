@@ -9,8 +9,6 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-export const USERS_EMAIL_UNIQUE_INDEX = 'users_email_unique';
-
 export const users = pgTable(
   'users',
   {
@@ -26,7 +24,7 @@ export const users = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex(USERS_EMAIL_UNIQUE_INDEX).on(sql`lower(${table.email})`),
+    uniqueIndex('users_email_unique').on(sql`lower(${table.email})`),
     index('users_last_login_at_idx').on(table.lastLoginAt),
   ],
 );

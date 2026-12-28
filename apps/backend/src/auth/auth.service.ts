@@ -4,10 +4,9 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { and, DrizzleQueryError, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { waitUntil } from '@vercel/functions';
 
 import { DatabaseService } from '../database/database.service';
@@ -15,9 +14,7 @@ import {
   emailVerificationTokens,
   publicUserColumns,
   users,
-  USERS_EMAIL_UNIQUE_INDEX,
 } from '../database/schema';
-import { isUniqueViolation } from '../database/database.errors';
 import { MailService } from '../mail/mail.service';
 
 import { EmailVerificationService } from './email-verification.service';
@@ -50,47 +47,27 @@ export class AuthService {
   public async register(dto: RegisterDto) {
     const { name, email, password } = dto;
 
-    try {
-      const passwordHash = await hash(password);
-      const { token, tokenHash, expiresAt } =
-        this.emailVerificationService.createToken();
+    const passwordHash = await hash(password);
+    const { token, tokenHash, expiresAt } =
+      this.emailVerificationService.createToken();
 
-      const user = await this.databaseService.db.transaction(async (tx) => {
-        const [createdUser] = await tx
-          .insert(users)
-          .values({
-            email,
-            name,
-            passwordHash,
-          })
-          .returning({
-            id: users.id,
-            name: users.name,
-            email: users.email,
-          });
+    const user = await this.databaseService.db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(users)
+        .values({ email, name, passwordHash })
+        .onConflictDoNothing()
+        .returning({ id: users.id, name: users.name, email: users.email });
 
-        await tx.insert(emailVerificationTokens).values({
-          userId: createdUser.id,
-          tokenHash,
-          expiresAt,
-        });
+      if (!created) throw new ConflictException('Email already registered');
 
-        return createdUser;
-      });
+      await tx
+        .insert(emailVerificationTokens)
+        .values({ userId: created.id, tokenHash, expiresAt });
+      return created;
+    });
 
-      waitUntil(this.mailService.sendVerificationEmail(user.email, token));
-      return user;
-    } catch (error) {
-      if (!(error instanceof DrizzleQueryError)) {
-        throw error;
-      }
-
-      if (isUniqueViolation(error.cause, USERS_EMAIL_UNIQUE_INDEX)) {
-        throw new ConflictException('Email already registered');
-      }
-
-      throw new InternalServerErrorException();
-    }
+    waitUntil(this.mailService.sendVerificationEmail(user.email, token));
+    return user;
   }
 
   public async verifyEmail(dto: VerifyEmailDto) {
