@@ -8,16 +8,13 @@ export const AuthPage = () => {
   const signup = !!useMatch('/register')
   const { t } = useTranslation()
   const busy = useNavigation().state !== 'idle'
-  const title = t(signup ? 'create' : 'welcome')
+  const title = t(signup ? 'registrationTitle' : 'loginTitle')
 
   return (
     <>
       <Notifications />
       <title>{title + ' · ' + t('brand')}</title>
-      <h1 className="mb-1.5 text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        {t(signup ? 'registerIntro' : 'loginIntro')}
-      </p>
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight">{title}</h1>
       <AuthForm key={signup ? 'register' : 'login'} signup={signup} busy={busy} />
       <p className="mt-6 text-center text-muted-foreground text-sm">
         {t(signup ? 'hasAccount' : 'noAccount')}{' '}
