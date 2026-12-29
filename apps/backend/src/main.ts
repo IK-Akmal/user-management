@@ -12,6 +12,9 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '512kb' });
 
   app.setGlobalPrefix('api');
+  if (process.env.VERCEL === '1') {
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  }
   app.enableShutdownHooks();
 
   const database = app.get(DatabaseService);
