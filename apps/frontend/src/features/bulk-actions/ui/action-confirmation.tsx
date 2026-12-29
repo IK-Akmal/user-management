@@ -43,7 +43,11 @@ export const ActionConfirmation = ({ actor, prompt, close, confirm }: Confirmati
         </AlertDialog.Title>
         <AlertDialog.Description>
           {t(blocking ? 'selfBlockText' : message, { count: userIds.length })}
-          {deletesSelf && <span className="block mt-4 text-destructive">{t('selfWarning')}</span>}
+          {deletesSelf && (
+            <span className="block mt-4 text-destructive">
+              {t(purge ? 'purgeSelfWarning' : 'selfWarning')}
+            </span>
+          )}
         </AlertDialog.Description>
         <div className="flex justify-end gap-2 mt-2">
           <AlertDialog.Cancel asChild>
